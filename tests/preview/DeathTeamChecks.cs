@@ -69,7 +69,7 @@ static class DeathTeamChecks
             game.Buy(Combat.Catalog.First(w=>w.Id=="awp"));int money=game.Money;
             foreach(var b in game.Bots.Where(b=>b.Enemy)){b.Health=0;b.DeadAt=game.Time;}
             game.Step(.02,player,new());
-            Check(game.RoundResult=="ПОБЕДА "+team&&game.Money==Math.Min(16000,money+3250),"Winner/reward does not follow player team");
+            Check(game.RoundResult==(team==Team.T?"恐怖分子获胜":"反恐精英获胜")&&game.Money==Math.Min(16000,money+3250),"Winner/reward does not follow player team");
         }
         // Collision clearance, low ceilings, crouching and airborne deaths.
         int views=0;

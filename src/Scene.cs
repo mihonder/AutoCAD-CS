@@ -494,7 +494,7 @@ public sealed class Scene
             }
             else {DraftGeometry.AddLine(shapes,p-new V(3,3,0),p+new V(3,3,0),0x777777,1);DraftGeometry.AddLine(shapes,p-new V(-3,3,0),p+new V(-3,3,0),0x777777,1);}
         }
-        if(annotated)labels.Add(new(new(-750,352,90),combat.Language.Pick("ПЛАН DUST 2 | НАБЛЮДЕНИЕ","DUST 2 MAP | SPECTATING"),24,DraftGeometry.White));
+        if(annotated)labels.Add(new(new(-750,352,90),combat.Language.Pick("ПЛАН DUST 2 | НАБЛЮДЕНИЕ","DUST 2 MAP | SPECTATING","DUST 2 地图 | 观战"),24,DraftGeometry.White));
         GameDrawing.Draw(shapes,combat,labels,strokes,true);
         return new(shapes,new(),faces.Count,0){Labels=labels,Strokes=strokes};
     }

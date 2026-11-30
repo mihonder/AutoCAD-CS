@@ -51,7 +51,7 @@ public class Commands
         catch(System.Exception ex)
         {
             try{File.WriteAllText(Path.Combine(HostCompatibility.LogDirectory,"startup.error.txt"),ex.ToString());}catch(IOException){}catch(UnauthorizedAccessException){}
-            Acad.DocumentManager.MdiActiveDocument.Editor.WriteMessage("\nCS16 start failed: "+ex.Message+". Details: %LOCALAPPDATA%/CS16/logs/v1.1.0.\n");
+            Acad.DocumentManager.MdiActiveDocument.Editor.WriteMessage("\nCS16 启动失败："+ex.Message+"。日志：%LOCALAPPDATA%/CS16/logs/v1.1.0。\n");
         }
     }
     [CommandMethod(CommandGroup,"DUSTSTOP",CommandFlags.Modal)] public void Stop(){walk?.Dispose();walk=null;Legacy("Stop");}
@@ -94,7 +94,7 @@ internal sealed class Painter:DrawableOverrule
     private TextStyle Font(double height)
     {
         if(fonts.TryGetValue(height,out var style))return style;
-        string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts),"isocpeur.ttf");
+        string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts),"simhei.ttf");
         style=new TextStyle{FileName=File.Exists(file)?file:"isocp.shx",TextSize=height,XScale=1};
         _=style.LoadStyleRec;fonts.Add(height,style);return style;
     }
@@ -214,7 +214,7 @@ internal sealed class Walk:IDisposable
             if(player is not null)
             {
                 input=new InputCapture(doc.Window.Handle){Diagnostics=diagnostics};requestCapture=false;
-                doc.Editor.WriteMessage("\nCS16: F6 capture/release. WASD run, Shift walk, Space jump, Ctrl duck, B buy, H difficulty, G drop, E swap, RMB scope. L then 1/2 changes language. Esc closes menus, hold Esc to release controls. DUSTSTOP restores drawing.\n");
+                doc.Editor.WriteMessage("\nCS16：F6 进入或退出游戏控制。WASD 移动，Shift 慢走，空格跳跃，Ctrl 蹲下，B 购买，H 难度，G 丢弃，E 拾取，鼠标右键开镜。按 L 再按 1/2/3 切换语言。Esc 关闭菜单，长按 Esc 释放控制。输入 DUSTSTOP 退出并恢复图纸。\n");
             }
             else doc.Editor.WriteMessage("\nDUSTWALK: 44-second automatic walk. DUSTPAUSE pauses, DUSTSTOP restores view.\n");
             pulse=new(diagnostics,()=>Tick(null,EventArgs.Empty)){DrivesFrames=posted};

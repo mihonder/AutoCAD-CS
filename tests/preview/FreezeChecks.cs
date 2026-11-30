@@ -13,10 +13,10 @@ static class FreezeChecks
         Check(digitA.Height>=40&&digitA.Color!=digitB.Color,"Freeze digit does not blink / too small");
         Check(Draw(1.9).Labels.Any(x=>x.Text=="2")&&Draw(.9).Labels.Any(x=>x.Text=="1"),"Countdown sequence missing");
         foreach(var frame in new[]{Draw(2.9,4),Draw(2.9,score:true)})
-            Check(frame.Labels.Any(x=>x.Text.StartsWith("ПОДГОТОВКА РАУНДА")),"Menu/Tab hides freeze countdown");
-        Check(!Draw(0).Labels.Any(x=>x.Text=="ПОДГОТОВКА РАУНДА"),"Countdown survives live round");
+            Check(frame.Labels.Any(x=>x.Text.StartsWith("回合准备")),"Menu/Tab hides freeze countdown");
+        Check(!Draw(0).Labels.Any(x=>x.Text=="回合准备"),"Countdown survives live round");
         var paused=Draw(3,paused:true);
-        Check(paused.Labels.Any(x=>x.Text=="F6 — ВОЙТИ В ИГРУ")&&!paused.Labels.Any(x=>x.Text=="ПОДГОТОВКА РАУНДА"),"Pause confused with freeze countdown");
+        Check(paused.Labels.Any(x=>x.Text=="F6 — 进入游戏")&&!paused.Labels.Any(x=>x.Text=="回合准备"),"Pause confused with freeze countdown");
         var freezeEye=player.Eye;int shots=game.Shots;
         game.Step(.1,player,new(Fire:true));Check(!game.CanFight&&!game.CanMove&&game.Shots==shots&&player.Eye==freezeEye,"Freeze allows fighting / movement");
         for(int i=0;i<150;i++)game.Step(.02,player,new());
