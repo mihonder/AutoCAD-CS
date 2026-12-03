@@ -20,7 +20,7 @@ static class CombatChecks
         {
             var snapshot=view with{Weapon=weapon,Reload=reload,Recoil=1,Flash=true,HitMarker=true};
             var frame=scene.Render(0,player.Camera,snapshot);VectorBatch.Build(frame);
-            Check(frame.Labels.Any(l=>l.Text.Contains("Деньги"))&&frame.Strokes.All(s=>s.Weight==30),"Native HUD/table data missing");
+            Check(frame.Labels.Any(l=>l.Text.Contains("金钱"))&&frame.Strokes.All(s=>s.Weight==30),"Native HUD/table data missing");
             if(reload==0)File.WriteAllText($"../../frame-weapon-{weapon.Id}.json",JsonSerializer.Serialize(frame));
         }
         for(int category=0;category<=5;category++)

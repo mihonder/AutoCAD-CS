@@ -26,7 +26,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Compat.cs"/><Compile Include="HostCompatibility.cs"/><Compile Include="PhysicalInput.cs"/>
-    <Compile Include="Scene.cs"/><Compile Include="CadAsyncCommands.cs"/><Compile Include="Player.cs"/><Compile Include="InputCapture.cs"/>
+    <Compile Include="Scene.cs"/><Compile Include="TeamColors.cs"/><Compile Include="CadAsyncCommands.cs"/><Compile Include="Player.cs"/><Compile Include="InputCapture.cs"/>
     <Compile Include="LatestWorker.cs"/><Compile Include="VectorBatch.cs"/><Compile Include="CameraSmoother.cs"/>
     <Compile Include="FrameDiagnostics.cs"/>
     <Compile Include="UiLanguage.cs"/><Compile Include="Combat.cs"/><Compile Include="GameDrawing.cs"/><Compile Include="WeaponHandling.cs"/>

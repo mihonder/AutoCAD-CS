@@ -62,7 +62,8 @@ static class DraftChecks
             var actor=new ActorView(1,near,enemy,phase,fall,false){Speed=speed,Heading=player.Yaw+Math.PI+direction*Math.PI/4};
             var frame=scene.Render(0,player.Camera,game with{Actors=new[]{actor}});VectorBatch.Build(frame);
             Check(frame.Polygons.Any(p=>p.FaceId==-101),$"Empty actor pose {enemy}/{pose}/{direction}");
-            Check(frame.Polygons.Where(p=>p.FaceId==-101).All(p=>Mono(p.Color)),"Actor retained colour");
+            var tones=frame.Polygons.Where(p=>p.FaceId==-101).Select(p=>p.Color).ToArray();
+            Check(tones.Length>0&&tones.All(c=>enemy?((c>>16)&255)>(c&255):(c&255)>((c>>16)&255)),"Actor missing team tint");
             if(enemy&&direction==0&&pose>=9)File.WriteAllText($"../../frame-draft-fall-{pose-9}.json",JsonSerializer.Serialize(frame));
         }
         var normal=new V(0,0,1);double[] u={1,0,0,0},v={0,1,0,0};

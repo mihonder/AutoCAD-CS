@@ -9,7 +9,7 @@
     <Compile Include="../../src/Compat.cs" Link="Compat.cs"/>
     <Compile Include="../../src/PhysicalInput.cs" Link="PhysicalInput.cs"/>
     <Compile Include="../../src/WeaponHandling.cs" Link="WeaponHandling.cs"/>
-    <Compile Include="../../src/Scene.cs" Link="Scene.cs"/><Compile Include="../../src/Player.cs" Link="Player.cs"/>
+    <Compile Include="../../src/Scene.cs" Link="Scene.cs"/><Compile Include="../../src/TeamColors.cs" Link="TeamColors.cs"/><Compile Include="../../src/Player.cs" Link="Player.cs"/>
     <Compile Include="../../src/LatestWorker.cs" Link="LatestWorker.cs"/><Compile Include="../../src/VectorBatch.cs" Link="VectorBatch.cs"/>
     <Compile Include="../../src/CameraSmoother.cs" Link="CameraSmoother.cs"/><Compile Include="../../src/Combat.cs" Link="Combat.cs"/>
     <Compile Include="../../src/GameDrawing.cs" Link="GameDrawing.cs"/><Compile Include="../../src/Skybox.cs" Link="Skybox.cs"/>

@@ -82,7 +82,7 @@ public sealed partial class Combat
     public int Hits {get;private set;}
     public int Menu {get;private set;}=-1;
     public const int LanguageMenu=8;
-    public UiLanguage Language {get;private set;}=UiLanguage.Russian;
+    public UiLanguage Language {get;private set;}=UiLanguage.Chinese;
     public bool MenuOpen=>Menu>=0;
     internal bool LanguageMenuInput(GameInput input)=>Menu==LanguageMenu||input.Actions?.Contains(KeyActions.LanguageKey)==true;
     public bool Dead=>Health<=0;
@@ -90,7 +90,7 @@ public sealed partial class Combat
     public double Time {get;private set;}
     private double nextShot,reloadEnds,reloadStart,lastShot=-100,hitUntil,deadAt,aiAccumulator;
     private string primary="",secondary="glock";
-    private UiMessage notice=new("B / И — покупка. Деньги и боезапас конечные.","B — buy. Money and ammo are limited.");
+    private UiMessage notice=new("B / И — покупка. Деньги и боезапас конечные.","B — buy. Money and ammo are limited.","B — 购买。金钱和弹药是有限的。");
     private double noticeUntil=8;
     public Combat(Scene scene,bool rounds=false)
     {
@@ -114,7 +114,7 @@ public sealed partial class Combat
         var spec=Catalog.First(w=>w.Id==id).Rule.Ammo;int current=reserves[spec.Id];
         if(current>=spec.Limit){Show("Запас патронов полный","Ammo reserve is full");return false;}
         if(!Spend(spec.Price))return false;
-        int amount=Math.Min(spec.Pack,spec.Limit-current);reserves[spec.Id]+=amount;Show($"Куплено патронов: {amount} за {spec.Price} $",$"Bought {amount} rounds for ${spec.Price}");return true;
+        int amount=Math.Min(spec.Pack,spec.Limit-current);reserves[spec.Id]+=amount;Show($"Куплено патронов: {amount} за {spec.Price} $",$"Bought {amount} rounds for ${spec.Price}",$"已购买 {amount} 发弹药，花费 ${spec.Price}");return true;
     }
     public void Handle(int key)
     {
@@ -125,6 +125,7 @@ public sealed partial class Combat
             {
                 case 0x31: Language=UiLanguage.Russian;CloseMenu();break;
                 case 0x32: Language=UiLanguage.English;CloseMenu();break;
+                case 0x33: Language=UiLanguage.Chinese;CloseMenu();break;
                 case 27: case 0x30: CloseMenu();break;
             }
             return;
@@ -161,7 +162,7 @@ public sealed partial class Combat
     {
         if(Dead||MenuOpen)return;
         string id=slot switch{1=>primary,2=>secondary,3=>"knife",_=>""};
-        if(id.Length==0){Show(slot==4?"4 — Гранат пока нет":$"{slot} — Слот пуст. B — покупка",slot==4?"4 — No grenades available":$"{slot} — Empty slot. B — buy");return;}
+        if(id.Length==0){Show(slot==4?"4 — Гранат пока нет":$"{slot} — Слот пуст. B — покупка",slot==4?"4 — No grenades available":$"{slot} — Empty slot. B — buy",slot==4?"4 — 暂无手雷":"{0} — 该槽位为空。B — 购买".Replace("{0}",slot.ToString()));return;}
         var spec=Catalog.First(w=>w.Id==id);if(Weapon.Id!=id)Equip(spec,false);
         Show($"{slot} — {spec.Name}",$"{slot} — {spec.Name}");
     }
@@ -186,9 +187,9 @@ public sealed partial class Combat
     private void Equip(WeaponSpec weapon,bool buy)
     {
         Weapon=weapon;handling.Reset();reloadEnds=0;Scoped=false;nextShot=Time+.12;
-        if(buy){Acquire(weapon);magazines[weapon.Id]=weapon.Magazine;Show($"Куплено: {weapon.Name} за {weapon.Price} $",$"Bought {weapon.Name} for ${weapon.Price}");}
+        if(buy){Acquire(weapon);magazines[weapon.Id]=weapon.Magazine;Show($"Куплено: {weapon.Name} за {weapon.Price} $",$"Bought {weapon.Name} for ${weapon.Price}",$"已购买 {weapon.Name}，花费 ${weapon.Price}");}
     }
-    private void Show(string russian,string english){notice=new(russian,english);noticeUntil=Time+3;}
+    private void Show(string russian,string english,string? chinese=null){notice=new(russian,english,chinese);noticeUntil=Time+3;}
     public void Reload()
     {
         if(Dead||reloadEnds>Time||Ammo==Weapon.Magazine||Weapon.Shape=="knife")return;
@@ -269,8 +270,8 @@ public sealed partial class Combat
         if(bot.Alive)return;
         bot.DeadAt=Time;bot.Deaths++;
         AddDrop(bot.WeaponId,bot.Eye,bot.Heading,bot.Magazine,bot.ReserveAmmo,0);
-        if(player){Kills++;Money=Math.Min(16000,Money+300);string target=$"{(bot.IsCt?"CT":"T")} {bot.Id:00}  [{Weapon.Name}]";feed.Add((Time,new("Вы  >  "+target,"You  >  "+target)));}
-        else {string entry=$"{(bot.IsCt?"T":"CT")} BOT  >  {(bot.IsCt?"CT":"T")} {bot.Id:00}";feed.Add((Time,new(entry,entry)));}
+        if(player){Kills++;Money=Math.Min(16000,Money+300);string target=$"{(bot.IsCt?"CT":"T")} {bot.Id:00}  [{Weapon.Name}]";feed.Add((Time,new("Вы  >  "+target,"You  >  "+target,"你  >  "+target)));}
+        else {string entry=$"{(bot.IsCt?"T":"CT")} BOT  >  {(bot.IsCt?"CT":"T")} {bot.Id:00}";feed.Add((Time,new(entry,entry,entry)));}
         if(feed.Count>4)feed.RemoveAt(0);
     }
     private static readonly V[] Goals={new(1152,2640,160),new(-1850,2300,64),new(-384,1200,0),new(1400,1400,64),new(-1600,500,64),new(-832,-704,192),new(448,2464,-64)};
@@ -331,7 +332,7 @@ public sealed partial class Combat
                         else if(!MenuOpen)
                         {
                             bool alive=!Dead;HurtPlayer(skill.Damage,player);
-                            if(alive&&Dead){bot.Kills++;string killer=$"{(bot.IsCt?"CT":"T")} {bot.Id:00}";feed.Add((Time,new(killer+"  >  Вы",killer+"  >  You")));}
+                            if(alive&&Dead){bot.Kills++;string killer=$"{(bot.IsCt?"CT":"T")} {bot.Id:00}";feed.Add((Time,new(killer+"  >  Вы",killer+"  >  You",killer+"  >  你")));}
                         }
                     }
                 }
@@ -411,6 +412,6 @@ public sealed partial class Combat
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language),RestartProgress=Observer.RestartProgress,
         DeathCamera=DeathScene.Active,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
         Owned=new[]{primary,secondary,"knife"},
-        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead)}.Concat(Bots.Select(b=>new ScoreRow(Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive))).ToArray()
+        Scores=new[]{new ScoreRow(Language.Pick("Вы","You","你"),PlayerTeam==Team.CT,Kills,Deaths,Dead)}.Concat(Bots.Select(b=>new ScoreRow(Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive))).ToArray()
     };
 }

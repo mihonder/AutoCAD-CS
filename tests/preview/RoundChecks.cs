@@ -68,7 +68,7 @@ static class RoundChecks
         actions.Wheel(-60);game.Step(.02,player,new(Actions:actions.Drain()));Check(game.Weapon.Id=="glock","Wheel did not select pistol");
         actions.Wheel(-240);game.Step(.02,player,new(Actions:actions.Drain()));Check(game.Weapon.Id=="ak47","Wheel did not wrap through knife");
         actions.Wheel(120);game.Step(.02,player,new(Actions:actions.Drain()));Check(game.Weapon.Id=="knife","Reverse wheel failed");
-        game.SelectSlot(4);Check(game.Weapon.Id=="knife"&&game.Snapshot().Notice.Contains("Гранат"),"Empty grenade slot silent/changed weapon");
+        game.SelectSlot(4);Check(game.Weapon.Id=="knife"&&game.Snapshot().Notice.Contains("手雷"),"Empty grenade slot silent/changed weapon");
         game.SelectSlot(1);
         game.DropCurrent();Advance(game,player,1.3);var simultaneous=game.Drops.Single();
         player.Place(scene,simultaneous.Position+new V(0,0,64));
@@ -90,7 +90,7 @@ static class RoundChecks
         int beforeRound=game.RoundNumber;Advance(game,player,1.3,new(Jump:true){SpaceHeld=true});Check(!game.Dead&&game.RoundNumber==beforeRound+1&&game.Bots.All(b=>b.Alive)&&game.Drops.Count==0,"Held Space did not restart everyone/clear drops");
         foreach(var b in game.Bots)b.NextShot=1e9;
         Advance(game,player,3.1);foreach(var b in game.Bots.Where(b=>b.Enemy)){b.Health=0;b.DeadAt=game.Time;}
-        game.Step(.02,player,new());Check(game.RoundResult=="ПОБЕДА T"&&game.TWins==1,"Elimination did not finish round");Save("win",scene,player,game);
+        game.Step(.02,player,new());Check(game.RoundResult=="恐怖分子获胜"&&game.TWins==1,"Elimination did not finish round");Save("win",scene,player,game);
         Advance(game,player,5.1);Check(game.RoundNumber==beforeRound+2&&game.Bots.All(b=>b.Alive),"Next round did not respawn all bots");
         // No corpse resurrection even after the old 10-second respawn delay.
         foreach(var b in game.Bots)b.NextShot=1e9;

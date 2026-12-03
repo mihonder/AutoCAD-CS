@@ -388,7 +388,11 @@ public sealed class Scene
             foreach(var actor in combat.Actors)
             {
                 var foot=actor.Eye-new V(0,0,64);
-                foreach(var patch in Draft?ActorSlides.Draw(actor,eye,right):Character(foot,right,actor.WalkPhase,actor.IsCt,false,actor.Fall,actor.Hit))Insert(root,patch,actors);
+                // Teammates are drawn blue, enemies red. Body shading is kept by
+                // re-tinting every patch through a luminance-preserving blend.
+                int tint=actor.IsCt==(combat.PlayerTeam==Team.CT)?TeamColors.Ally:TeamColors.Enemy;
+                foreach(var patch in Draft?ActorSlides.Draw(actor,eye,right):Character(foot,right,actor.WalkPhase,actor.IsCt,false,actor.Fall,actor.Hit))
+                    Insert(root,Draft?TeamColors.SketchTint(patch,tint):TeamColors.Tint(patch,tint),actors);
             }
             foreach(var effect in combat.Effects)
             {
@@ -487,14 +491,14 @@ public sealed class Scene
                         if(labels.Any(l=>l.Position.X<pos.X+46&&l.Position.X+l.Text.Length*l.Height>pos.X
                             &&l.Position.Y<y+16&&l.Position.Y+l.Height+2>y))continue;
                         if(slot!=0)strokes.Add(new(new[]{p,new V(pos.X-2,y+5,85)},Color:0x999999));
-                        labels.Add(new(new(pos.X,y,90),$"{(actor.IsCt?"CT":"T")}{actor.Id:00}",13,DraftGeometry.White));
+                        labels.Add(new(new(pos.X,y,90),$"{(actor.IsCt?"CT":"T")}{actor.Id:00}",13,actor.IsCt==(combat.PlayerTeam==Team.CT)?TeamColors.Ally:TeamColors.Enemy));
                         break;
                     }
                 }
             }
             else {DraftGeometry.AddLine(shapes,p-new V(3,3,0),p+new V(3,3,0),0x777777,1);DraftGeometry.AddLine(shapes,p-new V(-3,3,0),p+new V(-3,3,0),0x777777,1);}
         }
-        if(annotated)labels.Add(new(new(-750,352,90),combat.Language.Pick("ПЛАН DUST 2 | НАБЛЮДЕНИЕ","DUST 2 MAP | SPECTATING"),24,DraftGeometry.White));
+        if(annotated)labels.Add(new(new(-750,352,90),combat.Language.Pick("ПЛАН DUST 2 | НАБЛЮДЕНИЕ","DUST 2 MAP | SPECTATING","DUST 2 地图 | 观战"),24,DraftGeometry.White));
         GameDrawing.Draw(shapes,combat,labels,strokes,true);
         return new(shapes,new(),faces.Count,0){Labels=labels,Strokes=strokes};
     }
