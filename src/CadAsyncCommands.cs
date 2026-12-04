@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
@@ -148,6 +149,7 @@ internal sealed record PreparedFrame(RenderRequest Request,VectorBatch Batch,int
 
 internal sealed class Walk:IDisposable
 {
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     private readonly Document doc;
     private readonly ViewTableRecord savedView;
     private readonly object savedGrid,savedCursor,savedUcs,savedLineweight,savedCursorType,savedPickbox;
@@ -283,6 +285,13 @@ internal sealed class Walk:IDisposable
                 string hud=combat!.Language.Hud(active);
                 if(painter.HudText!=hud){painter.HudText=hud;changed=true;}
             }
+            // Losing the foreground (window switch, host dialog) drops capture while
+            // the game keeps ticking, which leaves the player without input. Take it
+            // back once the AutoCAD frame is frontmost again, but never override a
+            // release the player asked for (Esc, F6, pause, exit, system shortcut).
+            if(input is not null&&!input.Captured&&GetForegroundWindow()==Acad.MainWindow.Handle
+                &&input.ReleaseReason is not ("escape" or "held Escape" or "paused" or "F6" or "stopped" or "system shortcut"))
+                input.Capture();
             if(worker?.TakeError() is { } error)throw new InvalidOperationException("Frame preparation failed",error);
             // Paused overlay is built once on state transition, not every tick.
             if(active||changed)worker?.Submit(new(generation,player is null?Math.Min(now,Scene.Duration):gameTime,pose??combat?.RenderCamera(player!),Stopwatch.GetTimestamp(),combat is null?null:combat.Snapshot() with{Paused=!active}));
