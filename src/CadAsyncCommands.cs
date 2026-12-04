@@ -405,9 +405,17 @@ internal sealed class Walk:IDisposable
         if(!savedOverruling)Overrule.Overruling=false;
         if(Acad.DocumentManager.MdiActiveDocument==doc)
         {
-            doc.Editor.SetCurrentView(savedView);Acad.SetSystemVariable("GRIDMODE",savedGrid);Acad.SetSystemVariable("UCSICON",savedUcs);doc.Editor.UpdateScreen();
+            try{doc.Editor.SetCurrentView(savedView);}catch{}
+            SafeSet("GRIDMODE",savedGrid);SafeSet("UCSICON",savedUcs);
+            try{doc.Editor.UpdateScreen();}catch{}
         }
-        Acad.SetSystemVariable("CURSORTYPE",savedCursorType);Acad.SetSystemVariable("PICKBOX",savedPickbox);
-        Acad.SetSystemVariable("CURSORSIZE",savedCursor);Acad.SetSystemVariable("LWDISPLAY",savedLineweight);savedView.Dispose();
+        SafeSet("CURSORTYPE",savedCursorType);SafeSet("PICKBOX",savedPickbox);
+        SafeSet("CURSORSIZE",savedCursor);SafeSet("LWDISPLAY",savedLineweight);
+        try{savedView.Dispose();}catch{}
+    }
+    // System variables may be unwritable while a document is closing; never escalate that.
+    private static void SafeSet(string name,object value)
+    {
+        try{Acad.SetSystemVariable(name,value);}catch{}
     }
 }
