@@ -19,7 +19,17 @@ internal sealed class PhysicalInput
     internal readonly record struct Snapshot(bool[] Held,int[] Actions,bool FireTap,bool AimTap,bool JumpTap,double EscapeHeldMs,double AgeMs);
     internal void Capture(bool enabled)
     {
-        lock(gate){active=enabled;actions.Clear();foreach(int key in Keys){blocked[key]=down[key];taps[key]=double.NegativeInfinity;}}
+        lock(gate)
+        {
+            active=enabled;actions.Clear();
+            // A release that happens while another window has focus never reaches the
+            // low-level hook, so a key sampled as held can stay held forever and the
+            // character keeps firing or walking after focus returns. Forget that stale
+            // state here and keep the affected keys blocked, so the next real press is
+            // swallowed exactly like a key that was already held when capture started.
+            for(int i=0;i<down.Length;i++)if(down[i]){down[i]=false;blocked[i]=true;}
+            foreach(int key in Keys)taps[key]=double.NegativeInfinity;
+        }
     }
     internal void Sample(bool[] physical,double now)
     {
