@@ -219,7 +219,7 @@ public sealed partial class Combat
         }
         effects.RemoveAll(e=>Time-e.Time>(e.Blood?.6:2));feed.RemoveAll(e=>Time-e.Time>6);
         aiAccumulator+=dt;
-        if(aiAccumulator>=.05){double elapsed=Math.Min(aiAccumulator,.1);aiAccumulator=0;if(CanFight)UpdateBots(player,elapsed);}
+        if(aiAccumulator>=.05){double elapsed=Math.Min(aiAccumulator,.1);aiAccumulator=0;if(CanFight||Dead)UpdateBots(player,elapsed);}
         if(Rounds)UpdateRound(player);
     }
     public bool Fire(CameraPose camera)
