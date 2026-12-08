@@ -25,6 +25,12 @@ public sealed class Player
     {Place(scene,scene.Position(0));var d=scene.Position(80)-Eye;Yaw=Math.Atan2(d.X,d.Y);}
     public void Look(double dx,double dy)
     {Yaw=Math.IEEERemainder(Yaw+dx*.0024,Math.PI*2);Pitch=Compat.Clamp(Pitch-dy*.0024,-1.45,1.45);}
+    // 局域网：远程玩家同步绝对朝向（不走鼠标增量）
+    public void ForceLook(double yaw,double pitch)
+    {Yaw=Math.IEEERemainder(yaw,Math.PI*2);Pitch=Compat.Clamp(pitch,-1.45,1.45);}
+    // 局域网：客机只同步位置（主机权威），视角仍由本地鼠标控制
+    public void SyncEye(V eye)
+    {Eye=eye;Grounded=true;Speed=0;}
     public void StopMotion(){velocity=new();Speed=0;wasJump=false;}
     public void Move(Scene scene,double forward,double strafe,bool walk,double dt,double maxSpeed=250,bool jump=false,bool duck=false)
     {

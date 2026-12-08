@@ -35,6 +35,9 @@
     <Compile Include="RoundPlay.cs"/><Compile Include="DroppedWeapons.cs"/>
     <Compile Include="PlayerDeathScene.cs"/>
     <Compile Include="PlanDrawing.cs"/><Compile Include="WallLettering.cs"/>
+    <Compile Include="Combat.Net.cs"/>
+    <Compile Include="Net\NetProtocol.cs"/><Compile Include="Net\NetWire.cs"/><Compile Include="Net\NetSession.cs"/>
+    <Compile Include="Net\NetBrowser.cs"/><Compile Include="Net\NetCommands.cs"/><Compile Include="Net\NetLog.cs"/><Compile Include="Net\BuyMenu.cs"/>
     <EmbeddedResource Include="../assets/scene.json" LogicalName="CadDustLab.scene.json"/>
     <EmbeddedResource Include="../assets/weapon-slides.json.gz" LogicalName="CadDustLab.weapon-slides.json.gz"/>
     <EmbeddedResource Include="../assets/actor-slides.json.gz" LogicalName="CadDustLab.actor-slides.json.gz"/>
