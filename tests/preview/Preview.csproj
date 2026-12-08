@@ -12,6 +12,13 @@
     <Compile Include="../../src/Scene.cs" Link="Scene.cs"/><Compile Include="../../src/TeamColors.cs" Link="TeamColors.cs"/><Compile Include="../../src/Player.cs" Link="Player.cs"/>
     <Compile Include="../../src/LatestWorker.cs" Link="LatestWorker.cs"/><Compile Include="../../src/VectorBatch.cs" Link="VectorBatch.cs"/>
     <Compile Include="../../src/CameraSmoother.cs" Link="CameraSmoother.cs"/><Compile Include="../../src/Combat.cs" Link="Combat.cs"/>
+    <Compile Include="../../src/Combat.Net.cs" Link="Combat.Net.cs"/>
+    <Compile Include="../../src/Net/NetProtocol.cs" Link="Net/NetProtocol.cs"/>
+    <Compile Include="../../src/Net/NetWire.cs" Link="Net/NetWire.cs"/>
+    <Compile Include="../../src/Net/NetSession.cs" Link="Net/NetSession.cs"/>
+    <Compile Include="../../src/Net/NetBrowser.cs" Link="Net/NetBrowser.cs"/>
+    <Compile Include="../../src/Net/NetLog.cs" Link="Net/NetLog.cs"/>
+    <Compile Include="../../src/Net/BuyMenu.cs" Link="Net/BuyMenu.cs"/>
     <Compile Include="../../src/GameDrawing.cs" Link="GameDrawing.cs"/><Compile Include="../../src/GeometryScratch.cs" Link="GeometryScratch.cs"/><Compile Include="../../src/ImpactDrawing.cs" Link="ImpactDrawing.cs"/><Compile Include="../../src/GameSettings.cs" Link="GameSettings.cs"/>
     <Compile Include="../../src/Navigation.cs" Link="Navigation.cs"/><Compile Include="../../src/WeaponRules.cs" Link="WeaponRules.cs"/>
     <Compile Include="../../src/ViewModels.cs" Link="ViewModels.cs"/><Compile Include="../../src/KeyActions.cs" Link="KeyActions.cs"/>

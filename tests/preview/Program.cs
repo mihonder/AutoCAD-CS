@@ -13,6 +13,7 @@ if(args.Length==1&&args[0]=="--gameplay24"){Gameplay24Checks.Run();return;}
 if(args.Length==2&&args[0]=="--module"){CompatibilityChecks.Module(args[1]);return;}
 if(args.Length==1&&args[0]=="--draft"){DraftChecks.Run();return;}
 if(args.Length==1&&args[0]=="--rounds"){RoundChecks.Run();return;}
+if(args.Length==1&&args[0]=="--net"){NetChecks.Run(new Scene(File.ReadAllText("../../assets/scene.json")));return;}
 var scene=new Scene(File.ReadAllText("../../assets/scene.json"));
 if(args.Length==2&&args[0]=="--bench"){Perf.Run(scene,args[1]);return;}
 Console.WriteLine($"{scene.FaceCount} faces; {scene.DrawingMarkCount} drawing marks; route {scene.RouteLength:F0} units");

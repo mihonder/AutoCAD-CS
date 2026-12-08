@@ -5,9 +5,13 @@ public sealed record WeaponSpec(string Id,string Name,int Category,int MenuSlot,
 public readonly record struct GameInput(double Forward=0,double Strafe=0,bool Walk=false,double Dx=0,double Dy=0,bool Fire=false,bool Aim=false,int[]? Actions=null,bool Jump=false,bool Duck=false,bool Score=false)
 {public bool SpaceHeld {get;init;}}
 public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fall,bool Hit)
-{public double Heading {get;init;}public double Speed {get;init;}}
+{public double Heading {get;init;}public double Speed {get;init;}
+ // 局域网：客机不跑模拟，手里模型/下蹲/换弹进度/击杀方阵营只能随快照带过来
+ public int Gun {get;init;}public double Crouch {get;init;}public double Reload {get;init;}public int KillerCt {get;init;}=-1;}
 public sealed record Impact(V Position,double Time,bool Blood)
 {public V Normal {get;init;}}
+/// <summary>一条弹道曳光：两个端点 + 开火时刻。客机本地不模拟，只能由主机下发。</summary>
+public readonly record struct Tracer(V From,V To,double Time,bool Bright);
 public sealed record ScoreRow(string Name,bool IsCt,int Kills,int Deaths,bool Dead);
 public sealed record CombatSnapshot(double Time,ActorView[] Actors,Impact[] Effects,WeaponSpec Weapon,int Ammo,double Reload,double Recoil,bool Flash,bool HitMarker,int Health,int Armor,int Kills,int Menu,bool Dead,bool Scoped,string Notice,string[] Feed)
 {public UiLanguage Language {get;init;}public bool TeamColorOutlines {get;init;}
@@ -17,7 +21,10 @@ public sealed record CombatSnapshot(double Time,ActorView[] Actors,Impact[] Effe
  public DropView[] Drops {get;init;}=Array.Empty<DropView>();public int Difficulty {get;init;}public int ZoomLevel {get;init;}public double Fov {get;init;}=90;
  public bool Rounds {get;init;}public bool Paused {get;init;}public int Round {get;init;}public double Remaining {get;init;}public double Freeze {get;init;}public string RoundResult {get;init;}="";public int TWins {get;init;}public int CtWins {get;init;}
  public int SpectatorMode {get;init;}public string SpectatorName {get;init;}="";public double RestartProgress {get;init;}
- public bool DeathCamera {get;init;}public double DeathRemaining {get;init;}public Team PlayerTeam {get;init;}public double Spread {get;init;}}
+ public bool DeathCamera {get;init;}public double DeathRemaining {get;init;}public Team PlayerTeam {get;init;}public double Spread {get;init;}
+ // 局域网：主机玩家的眼位与朝向（客机小地图的「自己」箭头、敌我遮挡判定要用）
+ public V PlayerEye {get;init;}public double PlayerHeading {get;init;}
+ public Tracer[] Tracers {get;init;}=Array.Empty<Tracer>();}
 
 // Simulation owns mutable state on the UI thread; rendering receives value snapshots only.
 public sealed partial class Combat
@@ -56,6 +63,14 @@ public sealed partial class Combat
         public List<V> Path=new();public int Waypoint,TargetId,Burst;public double ReactAt,LastSeen,RepathAt,StuckTime,Travel,Speed;public V LastKnown;
         public HashSet<int> Avoid=new();
         public string WeaponId="ak47";public int Magazine=30,ReserveAmmo=90;public double ReloadUntil;
+        // 局域网：接管这个身体的客机 id（0 = 没被接管，照常跑 AI），以及接管时用的移动体
+        public int RemoteClient;public Player? Body;
+        // 局域网：客机自己的背包（购买与 HUD 都在主机侧结算）
+        public int Money=16000,Armor;public string PrimaryId="",SecondaryId="",LastBuy="";
+        public readonly List<string> Owned=new();
+        public int Zoom;public bool AimHeld;
+        /// <summary>击杀这具身体的阵营（-1 未知 / 0 T / 1 CT），客机小地图的红叉按它判断敌我。</summary>
+        public int KillerCt=-1;
         public bool Alive=>Health>0;
     }
     private readonly Scene scene;
@@ -197,7 +212,7 @@ public sealed partial class Combat
     }
     public void Step(double dt,Player player,GameInput input)
     {
-        dt=Compat.Clamp(dt,0,.08);Time+=dt;score=input.Score;walkPhase=player.WalkPhase;moveSpeed=player.Grounded?player.Speed:0;lastEye=player.Eye;lastYaw=player.Yaw;
+        dt=Compat.Clamp(dt,0,.08);Time+=dt;activePlayer=player;score=input.Score;walkPhase=player.WalkPhase;moveSpeed=player.Grounded?player.Speed:0;lastEye=player.Eye;lastYaw=player.Yaw;
         shotSpeed=player.Speed;shotGrounded=player.Grounded;shotCrouched=player.Crouched;lastCrouched=player.Crouched;handling.Step(Weapon,dt);
         bool choosingLanguage=LanguageMenuInput(input);
         if(input.Actions is not null)foreach(int key in input.Actions)Handle(key);
@@ -250,6 +265,7 @@ public sealed partial class Combat
                 }
             }
             else if(fraction<1)AddImpact(new(camera.Eye+(end-camera.Eye)*fraction,Time,false){Normal=surfaceNormal});
+            AddTracer(Muzzle(camera.Eye,camera.Yaw,direction,20,12,9),point,Weapon.Shape=="sniper");
         }
         handling.Kick(Weapon,shotSpeed,shotGrounded,shotCrouched);
         return true;
@@ -266,10 +282,11 @@ public sealed partial class Combat
         return Axis(from.X,delta.X,min.X,max.X)&&Axis(from.Y,delta.Y,min.Y,max.Y)&&Axis(from.Z,delta.Z,min.Z,max.Z)?low:double.PositiveInfinity;
     }
     private void AddImpact(Impact impact){if(effects.Count>=48)effects.RemoveAt(0);effects.Add(impact);}
-    private void Damage(Bot bot,double damage,bool player,V point)
+    private void Damage(Bot bot,double damage,bool player,V point,Bot? byBot=null,int killerCt=-1)
     {
         if(!bot.Alive)return;bot.Health-=damage;bot.HitUntil=Time+.18;AddImpact(new(point,Time,true));
         if(bot.Alive)return;
+        if(killerCt>=0)bot.KillerCt=killerCt;
         bot.DeadAt=Time;bot.Deaths++;
         AddDrop(bot.WeaponId,bot.Eye,bot.Heading,bot.Magazine,bot.ReserveAmmo,0);
         if(player){Kills++;Money=Math.Min(16000,Money+300);string target=$"{(bot.IsCt?"CT":"T")} {bot.Id:00}  [{Weapon.Name}]";feed.Add((Time,new("Вы  >  "+target,"You  >  "+target,"你  >  "+target)));}
@@ -300,6 +317,8 @@ public sealed partial class Combat
                 if(Time-bot.DeadAt>10){bot.Eye=bot.Home;bot.Health=100;bot.DeadAt=-1;bot.NextShot=Time+1;bot.Path.Clear();bot.TargetId=0;bot.Avoid.Clear();}
                 continue;
             }
+            // 局域网：被客机接管的身体不再跑 AI，动作全部来自客机输入
+            if(bot.RemoteClient!=0)continue;
             var skill=BotSkills[Difficulty];
             V? target=null;Bot? other=null;double nearest=skill.Sight;int targetId=0;
             bool Sees(V point)
@@ -420,13 +439,20 @@ public sealed partial class Combat
             }
         }
     }
-    private IEnumerable<ActorView> ActorViews()
+    private IEnumerable<ActorView> ActorViews(bool includeHostPlayer=false)
     {
-        foreach(var b in Bots)yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,b.Alive?0:Compat.Clamp((Time-b.DeadAt)/.55,0,1),b.Alive&&b.HitUntil>Time){Heading=b.Heading,Speed=b.Speed};
+        foreach(var b in Bots)yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,b.Alive?0:Compat.Clamp((Time-b.DeadAt)/.55,0,1),b.Alive&&b.HitUntil>Time){Heading=b.Heading,Speed=b.Speed,Gun=GunCode(SpecOf(b.WeaponId).Shape),Reload=BotReload(b),KillerCt=b.KillerCt};
+        // 局域网：主机自己的玩家也要进快照，否则客机画面里看不到主机角色。
+        // id 固定 99，避开机器人 1..9 与客机 id，渲染层只按 IsCt / 位置画人形
+        if(includeHostPlayer&&!Dead)yield return new ActorView(99,lastEye,PlayerTeam==Team.CT,walkPhase,0,Time<hitUntil){Heading=lastYaw,Speed=moveSpeed,Gun=GunCode(Weapon.Shape)};
         if(Dead&&DeathScene.HasBody)yield return DeathScene.Body;
+        // 局域网：没有被机器人接管的远端玩家也输出成人形，主机与客机才都能看见对方
+        foreach(var r in Remotes)
+            if(r.Alive)yield return new(r.Id,r.Body.Eye,r.IsCt,r.Body.WalkPhase,0,false){Heading=r.Body.Yaw,Speed=r.Body.Speed,Gun=GunCode(SpecOf(r.WeaponId).Shape)};
     }
-    public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/Weapon.Reload:0,Math.Max(0,1-(Time-lastShot)/.13),Time-lastShot<.075,Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped,Time<noticeUntil?notice.In(Language):"",feed.Select(f=>f.Text.In(Language)).ToArray())
+    public CombatSnapshot Snapshot(bool includeHostPlayer=false)=>new(Time,ActorViews(includeHostPlayer).ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/Weapon.Reload:0,Math.Max(0,1-(Time-lastShot)/.13),Time-lastShot<.075,Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped,Time<noticeUntil?notice.In(Language):"",feed.Select(f=>f.Text.In(Language)).ToArray())
     {
+        PlayerEye=lastEye,PlayerHeading=lastYaw,Tracers=tracers.ToArray(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,WalkPhase=walkPhase,MoveSpeed=moveSpeed,

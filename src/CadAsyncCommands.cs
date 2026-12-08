@@ -9,6 +9,7 @@ using Autodesk.AutoCAD.Runtime;
 using Autodesk.AutoCAD.Colors;
 using Acad=Autodesk.AutoCAD.ApplicationServices.Core.Application;
 using Polyline=Autodesk.AutoCAD.DatabaseServices.Polyline;
+using CadDustLab.Net;
 
 namespace CadDustLab;
 public class Commands
@@ -168,6 +169,9 @@ internal sealed class Walk:IDisposable
     private double last,gameTime,lastReport,activeWallSeconds;
     private bool requestCapture,lastCaptured;
     private int frames,peak,generation;
+    // 局域网：客机侧状态（阵营选择 / 购买菜单按键边沿）
+    private int clientTeam=255,lastClientDigits;
+    private bool clientTeamMenu,lastBDown;
     private bool disposed,finished,registered,added,autoPaused,inTick;
     private string DirectoryPath=>HostCompatibility.LogDirectory;
     internal Walk(Document document,bool interactive,bool posted)
@@ -200,7 +204,7 @@ internal sealed class Walk:IDisposable
             ResetGameView();
             Acad.SetSystemVariable("GRIDMODE",0);Acad.SetSystemVariable("CURSORSIZE",1);Acad.SetSystemVariable("UCSICON",0);Acad.SetSystemVariable("LWDISPLAY",(short)1);
             Overrule.AddOverrule(RXObject.GetClass(typeof(Polyline)),painter,false);registered=true;Overrule.Overruling=true;
-            painter.Replace(Prepare(new(0,0,player?.Camera,Stopwatch.GetTimestamp(),combat is null?null:combat.Snapshot() with{Paused=true})).Batch);
+            painter.Replace(Prepare(new(0,0,player?.Camera,Stopwatch.GetTimestamp(),RenderSnapshot(true))).Batch);
             if(combat is not null)painter.HudText=combat.Language.Hud(false);
             added=TransientManager.CurrentTransientManager.AddTransient(anchor,TransientDrawingMode.DirectShortTerm,129,viewports);
             if(!added)throw new InvalidOperationException("AutoCAD rejected the transient drawable");
@@ -255,25 +259,41 @@ internal sealed class Walk:IDisposable
                 {
                     using var movement=diagnostics.Measure("collision_camera");
                     bool choosingLanguage=combat?.LanguageMenuInput(keys)==true;
-                    if(!choosingLanguage&&combat?.Menu!=Combat.SensitivityMenu&&keys.Actions?.Contains(0x74)==true){combat?.RestartRound(player,true);camera.Reset();generation++;}
-                    if(!choosingLanguage&&combat is {Dead:false,MenuOpen:false})player.Look(keys.Dx*combat.MouseScale,keys.Dy*combat.MouseScale);
-                    if(!choosingLanguage&&combat is {CanMove:true})
+                    // 局域网：客机不跑本地模拟，只上行输入并用主机快照同步位置；视角仍由本地鼠标控制
+                    bool netClient=NetSession.IsClient;
+                    var netSnapshot=NetSession.RenderSnapshot();
+                    if(!netClient&&!choosingLanguage&&combat?.Menu!=Combat.SensitivityMenu&&keys.Actions?.Contains(0x74)==true){combat?.RestartRound(player,true);camera.Reset();generation++;}
+                    if(netClient)
+                    {
+                        if(!(netSnapshot?.Dead??false)){double scale=(netSnapshot?.Fov??90)/90;player.Look(keys.Dx*scale,keys.Dy*scale);}
+                    }
+                    else if(!choosingLanguage&&combat is {Dead:false,MenuOpen:false})player.Look(keys.Dx*combat.MouseScale,keys.Dy*combat.MouseScale);
+                    if(!choosingLanguage&&!netClient&&combat is {CanMove:true})
                     {
                         player.Move(scene,keys.Forward,keys.Strafe,keys.Walk,dt,combat.MaxSpeed,keys.Jump,keys.Duck);
                     }
-                    else player.StopMotion();
+                    else if(!netClient)player.StopMotion();
                     int oldRound=combat?.RoundNumber??0;bool wasDead=combat?.Dead??false,wasDeathCamera=combat?.DeathScene.Active??false;
-                    using(diagnostics.Measure("combat_simulation"))combat?.Step(dt,player,keys);
+                    if(netClient)keys=ClientTick(keys);
+                    else using(diagnostics.Measure("combat_simulation"))combat?.Step(dt,player,keys);
                     if(combat?.RoundNumber!=oldRound||combat?.Dead!=wasDead||combat?.DeathScene.Active!=wasDeathCamera){camera.Reset();generation++;}
-                    input.MenuOpen=combat?.MenuOpen??false;gameTime+=dt;
-                    pose=camera.Follow(combat?.RenderCamera(player)??player.Camera,dt);
+                    input.MenuOpen=netClient?BuyMenu.Open:combat?.MenuOpen??false;gameTime+=dt;
+                    pose=netClient?camera.Follow(player.Camera,dt):camera.Follow(combat?.RenderCamera(player)??player.Camera,dt);
+                    // 主机每帧：把客机输入喂给模拟，再把每个客机自己的快照单播出去
+                    if(NetSession.IsHost&&combat is not null)
+                    {
+                        NetSession.ApplyHostInputs(combat);
+                        NetSession.Publish(combat);
+                    }
+                    NetSession.PerfHostTick();
                 }
                 string hud=combat!.Language.Hud(active);
+                if(NetSession.IsActive)hud+="  |  "+LanLabel();
                 if(painter.HudText!=hud||painter.HudSize!=combat.InterfaceSize){painter.HudText=hud;painter.HudSize=combat.InterfaceSize;changed=true;}
             }
             if(worker?.TakeError() is { } error)throw new InvalidOperationException("Frame preparation failed",error);
             // Paused overlay is built once on state transition, not every tick.
-            if(active||changed)worker?.Submit(new(generation,player is null?Math.Min(now,Scene.Duration):gameTime,pose??combat?.RenderCamera(player!),Stopwatch.GetTimestamp(),combat is null?null:combat.Snapshot() with{Paused=!active}));
+            if(active||changed)worker?.Submit(new(generation,player is null?Math.Min(now,Scene.Duration):gameTime,pose??combat?.RenderCamera(player!),Stopwatch.GetTimestamp(),RenderSnapshot(!active)));
             var ready=worker?.Take();bool presented=false;
             if(ready is not null&&ready.Request.Generation==generation)
             {
@@ -335,6 +355,93 @@ internal sealed class Walk:IDisposable
         doc.Editor.UpdateScreen();
     }
     internal void Report()=>BestEffort.Run(()=>diagnostics.Save(DirectoryPath));
+    // ── 局域网：客机每帧 ──
+    /// <summary>客机每帧：处理观战切人 / 购买菜单 / 阵营切换，然后把输入上行。</summary>
+    private GameInput ClientTick(GameInput keys)
+    {
+        // 接管的机器人倒地后，左右键在快照的活人之间切镜头
+        NetSession.SpectatorInput(keys.Fire,keys.Aim);
+        if(NetSession.Watching)
+        {
+            if(NetSession.TrySpectatorView(out var watchEye,out var watchAnchor,out double watchYaw))
+            {
+                player!.SyncEye(ClampSpectatorEye(watchEye,watchAnchor));player.ForceLook(watchYaw,-.12);
+            }
+            return keys;
+        }
+        // 购买菜单：B 开关，1..5 分类，数字选枪，0 返回，6/7 弹药，8 护甲，9 上次的枪
+        bool bKey=keys.Actions is not null&&Array.IndexOf(keys.Actions,0x42)>=0;
+        if(bKey&&!lastBDown&&!(NetSession.RenderSnapshot()?.Dead??false)){BuyMenu.Toggle();lastClientDigits=0;}
+        lastBDown=bKey;
+        bool escKey=keys.Actions is not null&&Array.IndexOf(keys.Actions,27)>=0;
+        if(BuyMenu.Open)
+        {
+            int digits=0;
+            if(keys.Actions is not null)
+                foreach(int actionKey in keys.Actions)
+                    if(actionKey>=0x30&&actionKey<=0x39)digits|=1<<(actionKey-0x30);
+            int fresh=digits&~lastClientDigits;
+            lastClientDigits=digits;
+            for(int digit=0;digit<10;digit++)
+                if((fresh&(1<<digit))!=0)
+                {
+                    int buyAction=BuyMenu.Digit(digit);
+                    if(buyAction!=-99)NetSession.RequestBuy(buyAction);
+                }
+            // Esc 关菜单；input.MenuOpen 已把菜单算作「菜单打开」，不会顺带触发暂停
+            if(escKey)BuyMenu.Close();
+            keys=default;
+        }
+        else lastClientDigits=0;
+        // 阵营：M 开关面板，1 = T，2 = CT（与单机的队伍菜单一致）
+        if(keys.Actions is not null)
+            foreach(int actionKey in keys.Actions)
+            {
+                if(actionKey==0x4d){clientTeamMenu=!clientTeamMenu;continue;}
+                if(!clientTeamMenu)continue;
+                if(actionKey is 0x31 or 0x32)
+                {
+                    clientTeam=actionKey==0x31?1:0;
+                    NetSession.RequestTeam(clientTeam);
+                    clientTeamMenu=false;
+                }
+                else if(actionKey is 27 or 0x30)clientTeamMenu=false;
+            }
+        // 按 R 的换弹意图随输入包上行，由主机侧驱动接管的机器人换弹
+        bool reloadKey=keys.Actions is not null&&Array.IndexOf(keys.Actions,0x52)>=0;
+        NetSession.Language=combat?.Language??UiLanguage.English;
+        NetSession.SendInput(keys,player!.Yaw,player.Pitch,clientTeam,reloadKey);
+        // 镜头跟着主机分配给自己接管的那个机器人走；没分到就看观战视角
+        int myBot=NetSession.AssignedBot;
+        if(myBot>0&&NetSession.RemoteEye(myBot) is { } remoteEye)player.SyncEye(remoteEye);
+        else if(NetSession.TrySpectatorView(out var freeEye,out var freeAnchor,out double freeYaw))
+        {
+            player.SyncEye(ClampSpectatorEye(freeEye,freeAnchor));player.ForceLook(freeYaw,-.12);
+        }
+        return keys;
+    }
+    /// <summary>观战机位从被跟随者眼位往外退，撞墙就把镜头收到墙前，避免整段穿进墙体。</summary>
+    private V ClampSpectatorEye(V wanted,V anchor)
+    {
+        double t=scene.Trace(anchor,wanted);
+        return t>=.999?wanted:anchor+(wanted-anchor)*Math.Max(0,t-.05);
+    }
+    /// <summary>渲染用快照：客机用主机下发的，主机 / 单机用本地模拟结果。</summary>
+    private CombatSnapshot? RenderSnapshot(bool paused)
+    {
+        var snap=NetSession.RenderSnapshot()??combat?.Snapshot();
+        if(snap is null)return null;
+        // 客机：购买页写进渲染快照，界面仍由 GameDrawing 的购买菜单统一绘制
+        if(NetSession.IsClient)snap=snap with{Menu=BuyMenu.Page};
+        return snap with{Paused=paused};
+    }
+    /// <summary>HUD 右侧的联机状态。</summary>
+    private static string LanLabel()
+    {
+        if(NetSession.IsHost)return "LAN HOST  players="+NetSession.HostPlayerCount+"  spectator="+NetSession.HostWatcherCount;
+        if(NetSession.Watching)return "LAN SPECTATOR";
+        return "LAN CLIENT"+(NetSession.AssignedBot>0?"  bot "+NetSession.AssignedBot:"");
+    }
     private static void Sample(List<double> values,double value){if(values.Count>=8192)values.RemoveRange(0,4096);values.Add(value);}
     private static double P95(List<double> values)=>values.Count==0?0:values.OrderBy(x=>x).ElementAt((int)((values.Count-1)*.95));
     private static double Mean(List<double> values)=>values.Count==0?0:values.Average();
